@@ -1,0 +1,280 @@
+{
+  "pluginAlias": "KlarsteinSmartAC",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Homebridge plugin for Klarstein Kraftwerk Smart 12K / Klarstein Smart (Tuya-based) mobile air conditioners. Start with **Mock** mode to verify HomeKit, then switch to **Tuya Local** and run discovery to map your device's datapoints. See the README for the full walk-through.",
+  "footerDisplay": "Security note: the local key is stored in plaintext in config.json (it is only masked in this form). Datapoint ids/values differ by model & firmware — confirm yours with discovery before relying on the defaults.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Platform Name",
+        "type": "string",
+        "default": "Klarstein Smart AC",
+        "required": true,
+        "description": "Name shown in the Homebridge log for this platform."
+      },
+      "devices": {
+        "title": "Devices",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "title": "Display Name",
+              "type": "string",
+              "placeholder": "Living Room AC",
+              "description": "The name shown in the Home app.",
+              "required": true
+            },
+            "protocol": {
+              "title": "Protocol",
+              "type": "string",
+              "default": "mock",
+              "description": "Mock = no hardware (for testing). Tuya Local = direct LAN control (recommended). Tuya Cloud is not yet implemented.",
+              "oneOf": [
+                { "title": "Mock (no hardware)", "enum": ["mock"] },
+                { "title": "Tuya Local (LAN)", "enum": ["tuya-local"] },
+                { "title": "Tuya Cloud (not implemented)", "enum": ["tuya-cloud"] }
+              ]
+            },
+            "id": {
+              "title": "Tuya Device ID",
+              "type": "string",
+              "placeholder": "bfxxxxxxxxxxxxxxxxxxxx",
+              "description": "Required for Tuya Local/Cloud. Obtain it via the Tuya IoT Platform, tuya-cli, or tinytuya (see README)."
+            },
+            "ip": {
+              "title": "Device IP Address",
+              "type": "string",
+              "placeholder": "192.168.1.50",
+              "format": "ipv4",
+              "description": "Recommended: assign a static/reserved IP in your router. If left blank, the plugin tries to find the device on the LAN."
+            },
+            "key": {
+              "title": "Local Key",
+              "type": "string",
+              "x-schema-form": { "type": "password" },
+              "placeholder": "device local key",
+              "description": "The Tuya local key for this device (kept on your server; never shared)."
+            },
+            "version": {
+              "title": "Tuya Protocol Version",
+              "type": "string",
+              "default": "3.3",
+              "description": "Most devices use 3.3. Try 3.4 / 3.5 (newer) or 3.1 (older) if the device connects then immediately drops.",
+              "oneOf": [
+                { "title": "3.1", "enum": ["3.1"] },
+                { "title": "3.2", "enum": ["3.2"] },
+                { "title": "3.3 (default)", "enum": ["3.3"] },
+                { "title": "3.4", "enum": ["3.4"] },
+                { "title": "3.5", "enum": ["3.5"] }
+              ]
+            },
+            "pollInterval": {
+              "title": "Poll Interval (seconds)",
+              "type": "integer",
+              "default": 30,
+              "minimum": 5,
+              "maximum": 600,
+              "description": "How often to refresh device state."
+            },
+            "minTemp": {
+              "title": "Minimum Temperature (°C)",
+              "type": "integer",
+              "default": 18,
+              "minimum": 0,
+              "maximum": 40
+            },
+            "maxTemp": {
+              "title": "Maximum Temperature (°C)",
+              "type": "integer",
+              "default": 32,
+              "minimum": 0,
+              "maximum": 40
+            },
+            "exposeFanService": {
+              "title": "Expose a Fan / Vent tile (fan-only mode, with 3-speed slider)",
+              "type": "boolean",
+              "default": false,
+              "description": "Adds a Fan tile (on/off plus a 3-speed slow/mid/fast slider) that switches the AC into fan-only / vent mode. In the Thermostat presentation this is how you get vent mode and fan speeds, since the dial itself has none. Requires a mapped 'fan' mode."
+            },
+            "exposeDryModeSwitch": {
+              "title": "Expose a Dry-mode switch (dehumidify)",
+              "type": "boolean",
+              "default": false,
+              "description": "Adds a switch tile that puts the AC into dry/dehumidify mode. Works in both presentations. Requires a mapped 'dry' mode."
+            },
+            "fanControl": {
+              "title": "Fan speed control style",
+              "type": "string",
+              "default": "slider",
+              "description": "How to pick the fan speeds. Slider = one stepped 0-100% slider on the AC tile (HomeKit-native; snaps to low/mid/high). Switches = separate named Low/Medium/High tiles you tap directly (like the Dyson plugin's tiles; adds an Auto tile if your device has an auto fan). Both = slider plus the named tiles.",
+              "oneOf": [
+                { "title": "Slider (stepped 0-100%, default)", "enum": ["slider"] },
+                { "title": "Named switches (Low/Medium/High [+ Auto])", "enum": ["switches"] },
+                { "title": "Both (slider + named switches)", "enum": ["both"] }
+              ]
+            },
+            "presentation": {
+              "title": "Presentation style",
+              "type": "string",
+              "default": "heatercooler",
+              "description": "How the AC appears in the Home app. Heater/Cooler = the standard AC tile with the fan-speed slider/switches. Thermostat = a single circular temperature dial with a mode dropdown (Off / Cool [/ Auto]) like the Dyson plugin's heating tile; no fan-speed control is shown.",
+              "oneOf": [
+                { "title": "Heater/Cooler tile (default)", "enum": ["heatercooler"] },
+                { "title": "Thermostat dial + mode dropdown", "enum": ["thermostat"] }
+              ]
+            },
+            "debug": {
+              "title": "Verbose debug logging",
+              "type": "boolean",
+              "default": false
+            },
+            "discovery": {
+              "title": "Datapoint discovery mode",
+              "type": "boolean",
+              "default": false,
+              "description": "Logs all datapoints after start-up so you can map them. Turn off once mapped."
+            },
+            "tempScale": {
+              "title": "Temperature Scale Divisor",
+              "type": "integer",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Divide the raw value by this to get °C. 1 = whole degrees; 10 = device reports tenths."
+            },
+            "dataPoints": {
+              "type": "object",
+              "title": "Datapoint IDs",
+              "properties": {
+                "power": { "title": "DP: Power", "type": "integer", "default": 1, "minimum": 1 },
+                "tempSet": { "title": "DP: Target Temperature", "type": "integer", "default": 2, "minimum": 1 },
+                "tempCurrent": { "title": "DP: Current Temperature", "type": "integer", "default": 3, "minimum": 1 },
+                "mode": { "title": "DP: Mode", "type": "integer", "default": 4, "minimum": 1 },
+                "fanSpeed": { "title": "DP: Fan Speed", "type": "integer", "minimum": 1 },
+                "swing": { "title": "DP: Swing (optional)", "type": "integer", "minimum": 1 },
+                "childLock": { "title": "DP: Child Lock (optional)", "type": "integer", "minimum": 1 },
+                "timer": { "title": "DP: Timer (optional)", "type": "integer", "minimum": 1 },
+                "fault": { "title": "DP: Fault (optional)", "type": "integer", "minimum": 1 },
+                "tempUnit": { "title": "DP: Temperature Unit (optional)", "type": "integer", "minimum": 1 }
+              }
+            },
+            "modeMap": {
+              "type": "object",
+              "title": "Mode Values",
+              "properties": {
+                "cool": { "title": "COOL value", "type": "string", "default": "cold" },
+                "auto": { "title": "AUTO value", "type": "string", "default": "auto" },
+                "dry": { "title": "DRY value", "type": "string", "default": "wet" },
+                "fan": { "title": "FAN value", "type": "string", "default": "wind" },
+                "heat": { "title": "HEAT value (optional)", "type": "string", "description": "Leave blank for cooling-only units. Set it (e.g. 'hot') only if your device actually heats." }
+              }
+            },
+            "fanMap": {
+              "type": "object",
+              "title": "Fan Speed Values",
+              "properties": {
+                "low": { "title": "LOW value", "type": "string", "default": "low" },
+                "medium": { "title": "MEDIUM value", "type": "string", "default": "mid" },
+                "high": { "title": "HIGH value", "type": "string", "default": "high" },
+                "auto": { "title": "AUTO value (optional)", "type": "string", "default": "auto" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "layout": [
+    "name",
+    {
+      "key": "devices",
+      "type": "tabarray",
+      "title": "{{ value.name || 'New Device' }}",
+      "items": [
+        "devices[].name",
+        "devices[].protocol",
+        {
+          "key": "devices[].id",
+          "condition": {
+            "functionBody": "return model.devices && model.devices[arrayIndices[0]] && model.devices[arrayIndices[0]].protocol !== 'mock';"
+          }
+        },
+        {
+          "key": "devices[].ip",
+          "condition": {
+            "functionBody": "return model.devices && model.devices[arrayIndices[0]] && model.devices[arrayIndices[0]].protocol === 'tuya-local';"
+          }
+        },
+        {
+          "key": "devices[].key",
+          "condition": {
+            "functionBody": "return model.devices && model.devices[arrayIndices[0]] && model.devices[arrayIndices[0]].protocol === 'tuya-local';"
+          }
+        },
+        {
+          "key": "devices[].version",
+          "condition": {
+            "functionBody": "return model.devices && model.devices[arrayIndices[0]] && model.devices[arrayIndices[0]].protocol === 'tuya-local';"
+          }
+        },
+        "devices[].presentation",
+        "devices[].exposeFanService",
+        "devices[].exposeDryModeSwitch",
+        {
+          "key": "devices[].fanControl",
+          "condition": {
+            "functionBody": "return model.devices && model.devices[arrayIndices[0]] && model.devices[arrayIndices[0]].presentation !== 'thermostat';"
+          }
+        },
+        {
+          "type": "fieldset",
+          "title": "Temperature & Polling",
+          "expandable": true,
+          "expanded": false,
+          "items": [
+            "devices[].minTemp",
+            "devices[].maxTemp",
+            "devices[].pollInterval",
+            "devices[].debug",
+            "devices[].discovery"
+          ]
+        },
+        {
+          "type": "fieldset",
+          "title": "Advanced: Datapoints & Mapping",
+          "expandable": true,
+          "expanded": false,
+          "condition": {
+            "functionBody": "return model.devices && model.devices[arrayIndices[0]] && model.devices[arrayIndices[0]].protocol === 'tuya-local';"
+          },
+          "items": [
+            "devices[].tempScale",
+            "devices[].dataPoints.power",
+            "devices[].dataPoints.tempSet",
+            "devices[].dataPoints.tempCurrent",
+            "devices[].dataPoints.mode",
+            "devices[].dataPoints.fanSpeed",
+            "devices[].dataPoints.swing",
+            "devices[].dataPoints.childLock",
+            "devices[].dataPoints.timer",
+            "devices[].dataPoints.fault",
+            "devices[].dataPoints.tempUnit",
+            "devices[].modeMap.cool",
+            "devices[].modeMap.auto",
+            "devices[].modeMap.dry",
+            "devices[].modeMap.fan",
+            "devices[].modeMap.heat",
+            "devices[].fanMap.low",
+            "devices[].fanMap.medium",
+            "devices[].fanMap.high",
+            "devices[].fanMap.auto"
+          ]
+        }
+      ]
+    }
+  ]
+}

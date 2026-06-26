@@ -1,0 +1,22 @@
+# Source & dev files are excluded from the published package.
+# (package.json "files" allowlist is the primary control; this is a safety net.)
+src/
+test/
+docs/
+node_modules/
+coverage/
+
+# config / tooling
+tsconfig.json
+eslint.config.mjs
+vitest.config.ts
+.editorconfig
+.gitignore
+
+# misc
+*.tsbuildinfo
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

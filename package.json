@@ -1,0 +1,71 @@
+{
+  "name": "homebridge-klarstein-smart-ac",
+  "displayName": "Homebridge Klarstein Smart AC",
+  "version": "1.0.0",
+  "description": "Homebridge dynamic platform plugin for Klarstein Kraftwerk Smart 12K / Klarstein Smart mobile air conditioners (Tuya / Smart Life). Local control, mock mode, and a datapoint discovery tool.",
+  "license": "MIT",
+  "author": "TTK95",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=20.18.0",
+    "homebridge": ">=1.8.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TTK95/Homebridge-Klarstein-Smart-AC.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TTK95/Homebridge-Klarstein-Smart-AC/issues"
+  },
+  "homepage": "https://github.com/TTK95/Homebridge-Klarstein-Smart-AC#readme",
+  "bin": {
+    "homebridge-klarstein-discover": "dist/discover.js"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc",
+    "watch": "tsc --watch",
+    "lint": "eslint src test --max-warnings=0",
+    "lint:fix": "eslint src test --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "discover": "node dist/discover.js",
+    "prepublishOnly": "npm run lint && npm run build && npm test"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "homebridge",
+    "klarstein",
+    "kraftwerk",
+    "tuya",
+    "smartlife",
+    "smart-life",
+    "air-conditioner",
+    "air-conditioning",
+    "ac",
+    "homekit",
+    "heatercooler"
+  ],
+  "files": [
+    "dist",
+    "config.schema.json",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "tuyapi": "^7.7.0"
+  },
+  "peerDependencies": {
+    "homebridge": "^1.8.0 || ^2.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "eslint": "^9.0.0",
+    "homebridge": "^1.8.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.62.0",
+    "vitest": "^3.2.0"
+  }
+}
