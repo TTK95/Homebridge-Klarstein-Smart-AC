@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 — 2026-06-26
+
+- Releases are now built, signed, and published from GitHub Actions with **npm provenance** — a
+  verifiable link between the published package and the exact source commit. No functional changes.
+
 ## 1.0.0 — 2026-06-26
 
 First public release. Verified end-to-end on a real Klarstein Kraftwerk Smart 12K (Tuya protocol 3.3).
