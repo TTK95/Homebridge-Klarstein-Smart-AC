@@ -63,6 +63,8 @@ export class TuyaLocalClient implements DeviceClient {
   private closed = false;
   private reconnectAttempt = 0;
   private reconnectTimer: NodeJS.Timeout | undefined;
+  /** Set once we have reported this offline period, so the retries do not repeat the message. */
+  private offlineAnnounced = false;
 
   constructor(
     private readonly config: ResolvedDeviceConfig,
@@ -109,13 +111,21 @@ export class TuyaLocalClient implements DeviceClient {
     device.on('connected', () => {
       this.connected = true;
       this.reconnectAttempt = 0;
-      this.log.info(`Connected to Tuya device ${maskId(this.config.id)} (protocol ${this.config.version}).`);
+      // Deliberately does NOT clear `offlineAnnounced`. A socket can connect and drop again right
+      // away — a flaky unit, or another client holding the single local Tuya session the device
+      // allows — and clearing it here would re-arm the offline notice on every flap. Being back is
+      // only proven by real data, so that transition is reported from applyDps().
+      if (this.offlineAnnounced) {
+        this.log.debug(`Transport connected to ${maskId(this.config.id)}; waiting for data.`);
+      } else {
+        this.log.info(`Connected to Tuya device ${maskId(this.config.id)} (protocol ${this.config.version}).`);
+      }
     });
     device.on('disconnected', () => {
       this.connected = false;
       this.state.reachable = false;
       if (!this.closed) {
-        this.log.warn('Tuya device disconnected — scheduling reconnect.');
+        this.announceOffline('Device disconnected');
         this.scheduleReconnect();
       }
     });
@@ -154,7 +164,14 @@ export class TuyaLocalClient implements DeviceClient {
       }
     } catch (error) {
       this.connected = false;
-      this.log.warn(`Could not connect to Tuya device ${maskId(this.config.id)}: ${describeError(error)}`);
+      if (isOfflineError(error)) {
+        // Nothing answered at the address — normal for an appliance that is switched off at the
+        // socket. Only the transition is reported; the retries stay on debug.
+        this.announceOffline(`Device ${maskId(this.config.id)} is not reachable (${describeError(error)})`);
+      } else {
+        // A real fault (wrong local key, protocol mismatch, decrypt failure) must stay visible.
+        this.log.warn(`Could not connect to Tuya device ${maskId(this.config.id)}: ${describeError(error)}`);
+      }
       this.scheduleReconnect();
     } finally {
       this.connecting = false;
@@ -176,6 +193,25 @@ export class TuyaLocalClient implements DeviceClient {
       void this.openConnection();
     }, delay);
     this.reconnectTimer.unref();
+  }
+
+  /**
+   * Report an unreachable device once per offline period.
+   *
+   * A portable AC spends most of its life switched off at the socket while the reconnect backoff
+   * keeps retrying every 30–60 s indefinitely. Logging every failure at warn level buried the
+   * Homebridge log in warnings for a completely normal state, so only the transition is surfaced
+   * at info; the repeats stay on debug for troubleshooting.
+   */
+  private announceOffline(reason: string): void {
+    if (this.offlineAnnounced) {
+      this.log.debug(`${reason}; still retrying in the background.`);
+      return;
+    }
+    this.offlineAnnounced = true;
+    this.log.info(
+      `${reason} — it is probably switched off. Retrying quietly; will report when it is back.`,
+    );
   }
 
   async disconnect(): Promise<void> {
@@ -343,6 +379,11 @@ export class TuyaLocalClient implements DeviceClient {
     this.dpsCache = { ...this.dpsCache, ...dps };
     this.state = this.mapper.toState(this.dpsCache, this.state);
     this.state.reachable = true;
+    if (this.offlineAnnounced) {
+      // Actual datapoints are the only reliable proof the device is usable again.
+      this.offlineAnnounced = false;
+      this.log.info(`Device ${maskId(this.config.id)} is reachable again.`);
+    }
     this.log.debug(
       `Rx dps: ${JSON.stringify(dps)} => power=${this.state.power} mode=${this.state.mode} ` +
         `fan=${this.state.fanSpeed} tSet=${this.state.targetTempC} tCur=${this.state.currentTempC}`,
@@ -377,6 +418,31 @@ function extractDps(input: unknown): Dps | null {
     return obj as Dps;
   }
   return null;
+}
+
+/** Error codes that only mean "nothing answered at that address". */
+const OFFLINE_CODES = [
+  'EHOSTUNREACH',
+  'EHOSTDOWN',
+  'ECONNREFUSED',
+  'ENETUNREACH',
+  'ENETDOWN',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+];
+
+/**
+ * True when an error only means the device did not answer — it is powered off or off the network.
+ * That is expected for an appliance that is not always on, so it must not be reported like a
+ * configuration fault; genuine faults (bad key, protocol mismatch) fall through to a warning.
+ */
+function isOfflineError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  if (typeof code === 'string' && OFFLINE_CODES.includes(code)) {
+    return true;
+  }
+  const message = describeError(error).toLowerCase();
+  return OFFLINE_CODES.some((c) => message.includes(c.toLowerCase())) || message.includes('timed out');
 }
 
 /** Describe an error without leaking secrets (messages are already non-sensitive here). */

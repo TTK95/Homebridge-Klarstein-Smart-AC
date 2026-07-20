@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.0.2 — 2026-07-20
+
+### Changed
+
+- **Quieter logging for devices that are not always powered on.** A portable air conditioner spends
+  most of its life switched off at the socket, while the reconnect backoff keeps retrying every
+  30–60 s — which filled the Homebridge log with a warning for a completely normal state. Being
+  unreachable is now reported **once per offline period at info level**, with a matching message when
+  the device answers again; the repeated retries stay on debug. Genuine faults (wrong local key,
+  protocol mismatch, decrypt failures) still warn every time, so real problems remain visible.
+
 ## 1.0.1 — 2026-06-26
 
 - Releases are now built, signed, and published from GitHub Actions with **npm provenance** — a

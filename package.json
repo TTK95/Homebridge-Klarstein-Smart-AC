@@ -1,7 +1,7 @@
 {
   "name": "homebridge-klarstein-smart-ac",
   "displayName": "Homebridge Klarstein Smart AC",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Homebridge dynamic platform plugin for Klarstein Kraftwerk Smart 12K / Klarstein Smart mobile air conditioners (Tuya / Smart Life). Local control, mock mode, and a datapoint discovery tool.",
   "license": "MIT",
   "author": "TTK95",
